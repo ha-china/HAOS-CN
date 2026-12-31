@@ -71,8 +71,15 @@ jobs:
       - name: Run only on main
         if: github.ref_name == 'main'
         id: get_haos_version
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
         run: |
-          ver=$(curl -s https://api.github.com/repos/home-assistant/operating-system/releases/latest | jq -r '.tag_name')
+          ver=$(curl -sf -H "Authorization: Bearer ${GH_TOKEN}" https://api.github.com/repos/home-assistant/operating-system/releases/latest | jq -r '.tag_name')
+          if [ -z "${ver}" ] || [ "${ver}" = "null" ]; then
+            echo "::error::Failed to determine latest HAOS release tag from GitHub API"
+            exit 1
+          fi
+          echo "CURRENT_VERSION=${ver}"
           echo "CURRENT_VERSION=${ver}" >> $GITHUB_ENV
   
       - name: Run only on dev
