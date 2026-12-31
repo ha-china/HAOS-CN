@@ -5,7 +5,7 @@
 
 echo -e "OTA service kindly sponsored by Coolkit: \033[32mhttps://www.coolkit.cn/\033[0m"
 echo -e "Official Website: \033[32mhttps://www.hasscn.top\033[0m"
-echo -e "Home Assistant CLI not ready yet! Waiting..."
+
 run_shell() { exec /bin/ash -l; }
 interrupt() { echo " cancelled"; systemctl reset-failed "ha-cli@*"; run_shell; }
 emergency_shell() {
@@ -27,22 +27,26 @@ trap interrupt INT
 printf "Waiting for the Home Assistant CLI to be ready..."
 
 i=0
-while [ ! "$(docker ps -q -f name=hassio_cli)" ]; do
+while ! timeout 5 ha supervisor info --raw-json >/dev/null 2>&1; do
     sleep 1
+
     if [ $((i % 4)) = 0 ]; then
         printf "\010\010\010   \010\010\010"
     else
         printf "."
     fi
+
     i=$((i+1))
-    if [ $i = 600 ]; then
+
+    if [ $i = 180 ]; then
         emergency_shell
     fi
 done
 
-docker container exec \
-    -ti hassio_cli \
-    /usr/bin/cli.sh
+# Replace the trap with a no-op because Ctrl+C in a REPL command also signals this shell
+trap : INT
+
+ha repl
 
 case $? in
   10)
